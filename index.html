@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Faisalabad Trading — Ginger Sales & Stock (Cloud Sync)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --navy: #1B365D;
+    --slate: #2C5282;
+    --teal: #0F766E;
+    --wa: #128C7E;
+    --bg: #F1F5F9;
+    --card: #FFFFFF;
+    --border: #CBD5E1;
+    --text: #0F172A;
+    --muted: #64748B;
+    --danger: #B91C1C;
+    --success: #047857;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+
+  #authScreen { display: none !important; }
+  #app { display: block; min-height: 100vh; }
+
+  .sidebar {
+    width: 240px; background: var(--navy); color: #fff; position: fixed; top: 0; left: 0; bottom: 0;
+    display: flex; flex-direction: column; padding: 18px 12px; z-index: 20;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 18px; border-bottom: 1px solid rgba(255,255,255,0.15); margin-bottom: 12px; }
+  .brand-badge { background: #fff; color: var(--navy); font-weight: 800; width: 38px; height: 38px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .brand-text strong { display: block; font-size: 15px; }
+  .brand-text span { font-size: 11px; color: #CBD5E1; }
+  .nav-btn {
+    width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 4px; border: none; border-radius: 8px;
+    background: transparent; color: #E2E8F0; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 10px;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.1); }
+  .nav-btn.active { background: var(--teal); color: #fff; font-weight: 600; }
+  .user-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.15); font-size: 12px; }
+  .user-footer button {
+    width: 100%; margin-top: 8px; padding: 8px; border: none; border-radius: 6px;
+    background: rgba(255,255,255,0.15); color: #fff; cursor: pointer; font-weight: 600;
+  }
+
+  .main { margin-left: 240px; padding: 22px; min-height: 100vh; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .topbar h1 { margin: 0; font-size: 22px; color: var(--navy); }
+  .sync-badge { font-size: 12px; padding: 5px 10px; border-radius: 999px; font-weight: 600; background: #E2E8F0; color: #334155; }
+  .sync-badge.online { background: #D1FAE5; color: #065F46; }
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    border-top: 4px solid var(--navy);
+  }
+  .kpi.teal { border-top-color: var(--teal); }
+  .kpi.wa { border-top-color: var(--wa); }
+  .kpi .lbl { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+  .kpi .val { font-size: 22px; font-weight: 700; color: var(--navy); margin-top: 6px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .card h3 { margin: 0 0 14px; font-size: 16px; color: var(--navy); }
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; background: #fff;
+  }
+  input[readonly] { background: #F8FAFC; color: var(--navy); font-weight: 600; }
+
+  .btn {
+    padding: 10px 16px; border: none; border-radius: 7px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--navy); color: #fff; }
+  .btn-wa { background: var(--wa); color: #fff; }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-light { background: #E2E8F0; color: var(--text); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid #E2E8F0; text-align: left; white-space: nowrap; }
+  th { background: var(--navy); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #F8FAFC; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  #imgModal {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.75); z-index: 100;
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  #imgModal.open { display: flex; }
+  .modal-content {
+    background: #fff; border-radius: 12px; max-width: 500px; width: 100%; padding: 18px;
+    text-align: center; max-height: 92vh; overflow-y: auto;
+  }
+  #invoiceCanvas { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; }
+
+  .bottom-nav {
+    display: none; position: fixed; bottom: 0; left: 0; right: 0; background: var(--navy);
+    z-index: 30; justify-content: space-around; padding: 6px 4px;
+  }
+  .bottom-nav button {
+    background: transparent; border: none; color: #CBD5E1; font-size: 11px; padding: 6px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer;
+  }
+  .bottom-nav button.active { color: #fff; font-weight: 700; }
+
+  @media (max-width: 820px) {
+    .sidebar { display: none; }
+    .main { margin-left: 0; padding: 14px 14px 80px; }
+    .bottom-nav { display: flex; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-badge">FT</div>
+      <div class="brand-text">
+        <strong>Faisalabad Trading</strong>
+        <span>Ginger Wholesale</span>
+      </div>
+    </div>
+    <button class="nav-btn active" onclick="showTab('dashboard', this)">Dashboard</button>
+    <button class="nav-btn" onclick="showTab('sale', this)">Sale Entry</button>
+    <button class="nav-btn" onclick="showTab('stock', this)">Stock Manager</button>
+    <button class="nav-btn" onclick="showTab('payments', this)">Payments</button>
+    <button class="nav-btn" onclick="showTab('customers', this)">Customers</button>
+    <button class="nav-btn" onclick="showTab('ledger', this)">Sales Ledger</button>
+    <button class="nav-btn" onclick="showTab('delivery', this)">Delivery Summary</button>
+    <button class="nav-btn" onclick="showTab('backup', this)">Users & Backup</button>
+    <div class="user-footer">
+      <div>Active operator:</div>
+      <strong id="sidebarUser">Jahanzaib Mustafa</strong>
+      <button onclick="pullFromCloud(true)">Sync Now</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h1 id="pageTitle">Dashboard</h1>
+        <span id="syncStatus" class="sync-badge">Local Only</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-light btn-sm" onclick="pullFromCloud(true)">Sync Now</button>
+        <button class="btn btn-wa btn-sm" onclick="showTab('sale')">+ New Sale Bill</button>
+      </div>
+    </div>
+
+    <section id="dashboard" class="section active">
+      <div class="kpi-grid">
+        <div class="kpi"><div class="lbl">Total Sales (BHD)</div><div class="val" id="kpiSales">0.000</div></div>
+        <div class="kpi teal"><div class="lbl">Total Paid (BHD)</div><div class="val" id="kpiPaid">0.000</div></div>
+        <div class="kpi wa"><div class="lbl">Pending Balance (BHD)</div><div class="val" id="kpiBal">0.000</div></div>
+        <div class="kpi"><div class="lbl">Ginger 2kg Stock (01)</div><div class="val" id="kpiS01">0 Box</div></div>
+        <div class="kpi"><div class="lbl">Ginger 2.5kg Stock (02)</div><div class="val" id="kpiS02">0 Box</div></div>
+      </div>
+      <div class="card">
+        <h3>Recent Sales</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th class="num">Boxes</th><th class="num">Amount (BHD)</th><th>By</th></tr></thead>
+            <tbody id="recentSalesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="sale" class="section">
+      <div class="card">
+        <h3>New Ginger Sale Bill</h3>
+        <div class="form-grid">
+          <div><label>Customer No. (Code) *</label><input type="text" id="sCode" placeholder="e.g. 84" oninput="lookupCustomer()" /></div>
+          <div><label>Customer Name (Auto)</label><input type="text" id="sName" readonly placeholder="Auto-filled" /></div>
+          <div><label>WhatsApp No. (Auto)</label><input type="text" id="sWa" readonly placeholder="Auto-filled" /></div>
+          <div><label>Date</label><input type="date" id="sDate" /></div>
+          <div><label>Delivery No. (Internal)</label><input type="text" id="sDel" placeholder="e.g. DEL-01" /></div>
+          <div>
+            <label>Item No.</label>
+            <select id="sItem" onchange="calcSaleTotal()">
+              <option value="01">01 - Ginger 2kg</option>
+              <option value="02">02 - Ginger 2.5kg</option>
+            </select>
+          </div>
+          <div><label>No. of Boxes *</label><input type="number" id="sBoxes" min="1" placeholder="e.g. 10" oninput="calcSaleTotal()" /></div>
+          <div><label>Rate per Box (BHD) *</label><input type="number" id="sRate" step="0.001" placeholder="e.g. 4.500" oninput="calcSaleTotal()" /></div>
+          <div><label>Bill Total (BHD)</label><input type="text" id="sTotal" readonly value="0.000" /></div>
+          <div><label>Previous Balance (BHD)</label><input type="text" id="sPrevBal" readonly value="0.000" /></div>
+          <div><label>New Total Balance (BHD)</label><input type="text" id="sNewBal" readonly value="0.000" /></div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-wa" onclick="saveAndSendSale()">Save & Create Bill Image</button>
+          <button class="btn btn-primary" onclick="clearSaleForm()">Next (New Bill)</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="stock" class="section">
+      <div class="card">
+        <h3>Add Incoming Stock</h3>
+        <div class="form-grid">
+          <div><label>Date</label><input type="date" id="stDate" /></div>
+          <div><label>Delivery No.</label><input type="text" id="stDel" placeholder="e.g. DEL-01" /></div>
+          <div>
+            <label>Item</label>
+            <select id="stItem">
+              <option value="01">01 - Ginger 2kg</option>
+              <option value="02">02 - Ginger 2.5kg</option>
+            </select>
+          </div>
+          <div><label>Boxes IN</label><input type="number" id="stBoxes" min="1" /></div>
+          <div><label>Note / Supplier</label><input type="text" id="stNote" placeholder="Optional" /></div>
+        </div>
+        <div class="actions"><button class="btn btn-teal" onclick="addStock()">Add Stock</button></div>
+      </div>
+      <div class="card">
+        <h3>Stock History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Delivery</th><th>Item</th><th class="num">Boxes IN</th><th>Added By</th><th>Note</th></tr></thead>
+            <tbody id="stockBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="payments" class="section">
+      <div class="card">
+        <h3>Receive Customer Payment</h3>
+        <div class="form-grid">
+          <div><label>Date</label><input type="date" id="pDate" /></div>
+          <div><label>Customer No.</label><input type="text" id="pCode" placeholder="e.g. 84" oninput="lookupPayCustomer()" /></div>
+          <div><label>Customer Name (Auto)</label><input type="text" id="pName" readonly /></div>
+          <div><label>Amount Paid (BHD)</label><input type="number" id="pAmt" step="0.001" /></div>
+          <div>
+            <label>Method</label>
+            <select id="pMethod">
+              <option>Cash</option>
+              <option>BenefitPay</option>
+              <option>Bank Transfer</option>
+              <option>Cheque</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions"><button class="btn btn-wa" onclick="savePayment()">Save Payment & Receipt Image</button></div>
+      </div>
+      <div class="card">
+        <h3>Payments History</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Customer</th><th class="num">Amount (BHD)</th><th>Method</th><th>Received By</th><th>Receipt</th></tr></thead>
+            <tbody id="payBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="customers" class="section">
+      <div class="card">
+        <h3>Add / Update Customer</h3>
+        <div class="form-grid">
+          <div><label>Code / No. *</label><input type="text" id="cCode" placeholder="e.g. 84" /></div>
+          <div><label>Customer Name *</label><input type="text" id="cName" placeholder="e.g. Jasim" /></div>
+          <div><label>WhatsApp No. (973...)</label><input type="text" id="cWa" placeholder="97333xxxxxx" /></div>
+          <div><label>Area / Notes</label><input type="text" id="cNote" placeholder="Optional" /></div>
+        </div>
+        <div class="actions"><button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button></div>
+      </div>
+      <div class="card">
+        <h3>Customer Directory & Auto Balance</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Code</th><th>Name</th><th>WhatsApp</th><th class="num">Sales (BHD)</th><th class="num">Paid (BHD)</th><th class="num">Balance (BHD)</th></tr></thead>
+            <tbody id="custBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="ledger" class="section">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <h3 style="margin:0;">Sales Ledger (All Bills)</h3>
+          <button class="btn btn-light btn-sm" onclick="exportCSV()">Export CSV (Excel)</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Code</th><th>Customer</th><th>Delivery</th><th>Item</th><th class="num">Boxes</th><th class="num">Rate</th><th class="num">Total</th><th>By</th><th>Bill Image</th></tr></thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="delivery" class="section">
+      <div class="card">
+        <h3>Delivery-Wise Sales & Stock Summary (Internal)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Delivery No.</th><th class="num">Stock IN</th><th class="num">Boxes Sold</th><th class="num">Total Sale (BHD)</th><th class="num">Avg Rate</th><th class="num">Remaining</th></tr></thead>
+            <tbody id="deliveryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="backup" class="section">
+      <div class="card">
+        <h3>Cloud Sync Settings (Supabase)</h3>
+        <div class="form-grid">
+          <div>
+            <label>Supabase Project URL</label>
+            <input type="text" id="sbUrl" placeholder="https://xxxx.supabase.co" />
+          </div>
+          <div>
+            <label>Supabase Anon Key</label>
+            <input type="text" id="sbKey" placeholder="eyJhbGciOi..." />
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-teal" onclick="saveSupabaseConfig()">Save & Connect Cloud</button>
+          <button class="btn btn-primary" onclick="pushToCloud()">Push Local Data to Cloud</button>
+          <button class="btn btn-light" onclick="pullFromCloud(true)">Pull Cloud Data</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Backup & Restore (Data Safety)</h3>
+        <div class="actions">
+          <button class="btn btn-primary" onclick="downloadJSON()">Download JSON Backup</button>
+          <label class="btn btn-light" style="cursor:pointer;">
+            Restore JSON Backup
+            <input type="file" accept=".json" onchange="restoreJSON(event)" style="display:none;" />
+          </label>
+          <button class="btn btn-teal" onclick="window.print()">Print / Save PDF</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" onclick="showTab('dashboard', this)">Home</button>
+    <button onclick="showTab('sale', this)">Sale</button>
+    <button onclick="showTab('stock', this)">Stock</button>
+    <button onclick="showTab('payments', this)">Pay</button>
+    <button onclick="showTab('customers', this)">Clients</button>
+    <button onclick="showTab('backup', this)">More</button>
+  </nav>
+</div>
+
+<div id="imgModal">
+  <div class="modal-content">
+    <h3 id="modalTitle" style="margin-top:0; color:var(--navy);">Bill Image Preview</h3>
+    <canvas id="invoiceCanvas" width="700" height="760"></canvas>
+    <div class="actions" style="justify-content:center;">
+      <button class="btn btn-wa" onclick="shareCanvasToWhatsApp()">Share Picture to WhatsApp</button>
+      <button class="btn btn-primary" onclick="downloadCanvasPNG()">Download PNG</button>
+      <button class="btn btn-light" onclick="closeModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_SUPABASE_URL = "https://uzwnaabjhijoffaghykl.supabase.co";
+const DEFAULT_SUPABASE_KEY = "sb_publishable_rZmdlxeFBgGuL8AFRMaXKA_kYeGwYjV";
+
+const SB_CFG_KEY = "ft_supabase_cfg_v1";
+const ITEMS = { "01": "Ginger 2kg", "02": "Ginger 2.5kg" };
+const STORE_KEY = "ft_ginger_app_v1";
+const USERS_KEY = "ft_ginger_users_v1";
+
+let sbClient = null;
+let currentUser = { name: "Jahanzaib Mustafa", email: "faisalabad.trading@local" };
+let lastFileName = "bill.png";
+let lastWaNumber = "";
+
+let db = JSON.parse(localStorage.getItem(STORE_KEY)) || {
+  customers: [
+    { code: "84", name: "Jasim", wa: "97333000084", note: "Central Market" },
+    { code: "12", name: "Ali Wholesale", wa: "97333000012", note: "Manama Souq" }
+  ],
+  stock: [
+    { date: todayStr(), delivery: "DEL-01", item: "01", boxes: 100, note: "Opening stock", addedBy: "Admin" },
+    { date: todayStr(), delivery: "DEL-01", item: "02", boxes: 80, note: "Opening stock", addedBy: "Admin" }
+  ],
+  sales: [],
+  payments: []
+};
+
+function todayStr() { return new Date().toISOString().split("T")[0]; }
+function fmt(n) { return (Number(n) || 0).toFixed(3); }
+function getUsers() { return JSON.parse(localStorage.getItem(USERS_KEY)) || []; }
+function setUsers(list) { localStorage.setItem(USERS_KEY, JSON.stringify(list)); }
+
+function initSupabase() {
+  const saved = JSON.parse(localStorage.getItem(SB_CFG_KEY) || "{}");
+  const url = saved.url || DEFAULT_SUPABASE_URL;
+  const key = saved.key || DEFAULT_SUPABASE_KEY;
+  document.getElementById("sbUrl").value = url || "";
+  document.getElementById("sbKey").value = key || "";
+
+  const badge = document.getElementById("syncStatus");
+  if (url && key && window.supabase) {
+    sbClient = window.supabase.createClient(url, key);
+    badge.textContent = "Cloud Connected";
+    badge.classList.add("online");
+  } else {
+    sbClient = null;
+    badge.textContent = "Local Only";
+    badge.classList.remove("online");
+  }
+}
+
+function saveSupabaseConfig() {
+  const url = document.getElementById("sbUrl").value.trim();
+  const key = document.getElementById("sbKey").value.trim();
+  localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url, key }));
+  initSupabase();
+  if (sbClient) pullFromCloud(true);
+  else alert("URL اور Anon Key dono sahi paste karein.");
+}
+
+async function pushToCloud() {
+  if (!sbClient) return alert("Pehle Supabase URL aur Anon Key save karein.");
+  const payload = { id: 1, data: { db, users: getUsers() }, updated_at: new Date().toISOString() };
+  const { error } = await sbClient.from("ft_sync").upsert(payload);
+  if (error) return alert("Cloud sync error: " + error.message);
+  const badge = document.getElementById("syncStatus");
+  badge.textContent = "Synced ✓";
+  badge.classList.add("online");
+}
+
+async function pullFromCloud(showAlert = false) {
+  if (!sbClient) {
+    if (showAlert) alert("Supabase abhi connect nahi hai (Local mode chal raha hai).");
+    return;
+  }
+  const { data, error } = await sbClient.from("ft_sync").select("data").eq("id", 1).maybeSingle();
+  if (error) {
+    if (showAlert) alert("Pull error: " + error.message);
+    return;
+  }
+  if (data && data.data) {
+    if (data.data.db) {
+      db = data.data.db;
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+    }
+    if (data.data.users) setUsers(data.data.users);
+    renderAll();
+    document.getElementById("syncStatus").textContent = "Synced ✓";
+    if (showAlert) alert("Cloud se latest data sync ho gaya!");
+  } else if (showAlert) {
+    alert("Cloud par abhi koi data nahi hai — pehle 'Push Local Data to Cloud' dabayein.");
+  }
+}
+
+function saveDB() {
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  renderAll();
+  if (sbClient) pushToCloud();
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".bottom-nav button").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  const titles = {
+    dashboard: "Dashboard", sale: "Sale Entry", stock: "Stock Manager",
+    payments: "Payments", customers: "Customers", ledger: "Sales Ledger",
+    delivery: "Delivery Summary", backup: "Users & Backup"
+  };
+  document.getElementById("pageTitle").textContent = titles[id] || id;
+}
+
+function getCustomerBalance(code) {
+  const sold = db.sales.filter(s => s.code === code).reduce((a, b) => a + Number(b.total), 0);
+  const paid = db.payments.filter(p => p.code === code).reduce((a, b) => a + Number(b.amount), 0);
+  return sold - paid;
+}
+
+function lookupCustomer() {
+  const code = document.getElementById("sCode").value.trim();
+  const c = db.customers.find(x => x.code === code);
+  document.getElementById("sName").value = c ? c.name : "";
+  document.getElementById("sWa").value = c ? c.wa : "";
+  document.getElementById("sPrevBal").value = c ? fmt(getCustomerBalance(code)) : "0.000";
+  calcSaleTotal();
+}
+
+function lookupPayCustomer() {
+  const code = document.getElementById("pCode").value.trim();
+  const c = db.customers.find(x => x.code === code);
+  document.getElementById("pName").value = c ? c.name : "";
+}
+
+function calcSaleTotal() {
+  const boxes = Number(document.getElementById("sBoxes").value) || 0;
+  const rate = Number(document.getElementById("sRate").value) || 0;
+  const total = boxes * rate;
+  const prev = Number(document.getElementById("sPrevBal").value) || 0;
+  document.getElementById("sTotal").value = fmt(total);
+  document.getElementById("sNewBal").value = fmt(prev + total);
+}
+
+function saveAndSendSale() {
+  const code = document.getElementById("sCode").value.trim();
+  const c = db.customers.find(x => x.code === code);
+  const date = document.getElementById("sDate").value || todayStr();
+  const delivery = document.getElementById("sDel").value.trim() || "DEL-01";
+  const item = document.getElementById("sItem").value;
+  const boxes = Number(document.getElementById("sBoxes").value);
+  const rate = Number(document.getElementById("sRate").value);
+
+  if (!c) return alert("Valid Customer Code darj karein (pehle Customers tab mein add karein).");
+  if (!boxes || !rate) return alert("Boxes aur Rate darj karein.");
+
+  const total = boxes * rate;
+  const sale = { id: Date.now(), date, code, name: c.name, wa: c.wa, delivery, item, boxes, rate, total, createdBy: currentUser.name };
+  db.sales.push(sale);
+  saveDB();
+
+  generateInvoiceImage({
+    type: "INVOICE",
+    customerName: c.name,
+    date,
+    itemName: ITEMS[item],
+    boxes,
+    rate,
+    amount: total,
+    balance: getCustomerBalance(code),
+    wa: c.wa
+  });
+}
+
+function clearSaleForm() {
+  document.getElementById("sCode").value = "";
+  document.getElementById("sName").value = "";
+  document.getElementById("sWa").value = "";
+  document.getElementById("sBoxes").value = "";
+  document.getElementById("sRate").value = "";
+  document.getElementById("sTotal").value = "0.000";
+  document.getElementById("sPrevBal").value = "0.000";
+  document.getElementById("sNewBal").value = "0.000";
+  document.getElementById("sDate").value = todayStr();
+  document.getElementById("sCode").focus();
+}
+
+function saveCustomer() {
+  const code = document.getElementById("cCode").value.trim();
+  const name = document.getElementById("cName").value.trim();
+  const wa = document.getElementById("cWa").value.trim();
+  const note = document.getElementById("cNote").value.trim();
+  if (!code || !name) return alert("Code aur Name zaroori hain.");
+  const idx = db.customers.findIndex(c => c.code === code);
+  if (idx >= 0) db.customers[idx] = { code, name, wa, note };
+  else db.customers.push({ code, name, wa, note });
+  saveDB();
+  document.getElementById("cCode").value = "";
+  document.getElementById("cName").value = "";
+  document.getElementById("cWa").value = "";
+  document.getElementById("cNote").value = "";
+}
+
+function addStock() {
+  const date = document.getElementById("stDate").value || todayStr();
+  const delivery = document.getElementById("stDel").value.trim() || "DEL-01";
+  const item = document.getElementById("stItem").value;
+  const boxes = Number(document.getElementById("stBoxes").value);
+  const note = document.getElementById("stNote").value.trim();
+  if (!boxes) return alert("Boxes IN darj karein.");
+  db.stock.push({ date, delivery, item, boxes, note, addedBy: currentUser.name });
+  saveDB();
+  document.getElementById("stBoxes").value = "";
+  document.getElementById("stNote").value = "";
+}
+
+function savePayment() {
+  const date = document.getElementById("pDate").value || todayStr();
+  const code = document.getElementById("pCode").value.trim();
+  const c = db.customers.find(x => x.code === code);
+  const amount = Number(document.getElementById("pAmt").value);
+  const method = document.getElementById("pMethod").value;
+  if (!c || !amount) return alert("Valid Customer Code aur Amount darj karein.");
+  const pay = { id: Date.now(), date, code, name: c.name, wa: c.wa, amount, method, receivedBy: currentUser.name };
+  db.payments.push(pay);
+  saveDB();
+  document.getElementById("pAmt").value = "";
+  generateInvoiceImage({
+    type: "RECEIPT",
+    customerName: c.name,
+    date,
+    method,
+    amount,
+    balance: getCustomerBalance(code),
+    wa: c.wa
+  });
+}
+
+function generateInvoiceImage(data) {
+  const canvas = document.getElementById("invoiceCanvas");
+  const ctx = canvas.getContext("2d");
+  lastWaNumber = data.wa || "";
+  lastFileName = `${data.type}_${data.customerName.replace(/\s+/g, "_")}_${data.date}.png`;
+  document.getElementById("modalTitle").textContent = data.type === "INVOICE" ? "Sale Bill Image (PNG)" : "Payment Receipt Image (PNG)";
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, 700, 760);
+
+  ctx.fillStyle = "#1B365D";
+  ctx.fillRect(0, 0, 700, 140);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 34px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("FAISALABAD TRADING", 350, 62);
+  ctx.font = "20px Segoe UI, sans-serif";
+  ctx.fillStyle = "#E2E8F0";
+  ctx.fillText(data.type === "INVOICE" ? "GINGER SALE BILL" : "PAYMENT RECEIPT", 350, 102);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#334155";
+  ctx.font = "20px Segoe UI, sans-serif";
+  let y = 210;
+  const row = (lbl, val, bold = false, color = "#0F172A") => {
+    ctx.fillStyle = "#64748B";
+    ctx.font = "20px Segoe UI, sans-serif";
+    ctx.fillText(lbl, 60, y);
+    ctx.fillStyle = color;
+    ctx.font = (bold ? "bold " : "") + "22px Segoe UI, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(val, 640, y);
+    ctx.textAlign = "left";
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.beginPath(); ctx.moveTo(60, y + 18); ctx.lineTo(640, y + 18); ctx.stroke();
+    y += 58;
+  };
+
+  row("Customer Name", data.customerName, true);
+  row("Date", data.date);
+
+  if (data.type === "INVOICE") {
+    row("Item", data.itemName, true);
+    row("Boxes", String(data.boxes));
+    row("Rate / Box", `${fmt(data.rate)} BHD`);
+    row("Bill Amount", `${fmt(data.amount)} BHD`, true, "#0F766E");
+  } else {
+    row("Payment Method", data.method);
+    row("Amount Received", `${fmt(data.amount)} BHD`, true, "#0F766E");
+  }
+
+  y += 20;
+  ctx.fillStyle = "#F1F5F9";
+  ctx.fillRect(50, y - 38, 600, 76);
+  ctx.fillStyle = "#1B365D";
+  ctx.font = "bold 24px Segoe UI, sans-serif";
+  ctx.fillText("Total Pending Balance", 70, y + 10);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#B91C1C";
+  ctx.fillText(`${fmt(data.balance)} BHD`, 630, y + 10);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748B";
+  ctx.font = "18px Segoe UI, sans-serif";
+  ctx.fillText("Thank you for your business!", 350, 700);
+
+  document.getElementById("imgModal").classList.add("open");
+}
+
+function downloadCanvasPNG() {
+  const link = document.createElement("a");
+  link.download = lastFileName;
+  link.href = document.getElementById("invoiceCanvas").toDataURL("image/png");
+  link.click();
+}
+
+async function shareCanvasToWhatsApp() {
+  const canvas = document.getElementById("invoiceCanvas");
+  canvas.toBlob(async (blob) => {
+    const file = new File([blob], lastFileName, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Faisalabad Trading Bill" });
+        return;
+      } catch (err) {}
+    }
+    downloadCanvasPNG();
+    if (lastWaNumber) window.open(`https://wa.me/${lastWaNumber}`, "_blank");
+  }, "image/png");
+}
+
+function closeModal() { document.getElementById("imgModal").classList.remove("open"); }
+
+function renderAll() {
+  const totalSales = db.sales.reduce((a, b) => a + Number(b.total), 0);
+  const totalPaid = db.payments.reduce((a, b) => a + Number(b.amount), 0);
+  const s01In = db.stock.filter(x => x.item === "01").reduce((a, b) => a + Number(b.boxes), 0);
+  const s01Out = db.sales.filter(x => x.item === "01").reduce((a, b) => a + Number(b.boxes), 0);
+  const s02In = db.stock.filter(x => x.item === "02").reduce((a, b) => a + Number(b.boxes), 0);
+  const s02Out = db.sales.filter(x => x.item === "02").reduce((a, b) => a + Number(b.boxes), 0);
+
+  document.getElementById("kpiSales").textContent = fmt(totalSales);
+  document.getElementById("kpiPaid").textContent = fmt(totalPaid);
+  document.getElementById("kpiBal").textContent = fmt(totalSales - totalPaid);
+  document.getElementById("kpiS01").textContent = `${s01In - s01Out} Box`;
+  document.getElementById("kpiS02").textContent = `${s02In - s02Out} Box`;
+
+  document.getElementById("recentSalesBody").innerHTML = db.sales.slice(-10).reverse().map(s =>
+    `<tr><td>${s.date}</td><td>${s.name}</td><td>${ITEMS[s.item]}</td><td class="num">${s.boxes}</td><td class="num">${fmt(s.total)}</td><td>${s.createdBy}</td></tr>`
+  ).join("");
+
+  document.getElementById("custBody").innerHTML = db.customers.map(c => {
+    const sold = db.sales.filter(s => s.code === c.code).reduce((a, b) => a + Number(b.total), 0);
+    const paid = db.payments.filter(p => p.code === c.code).reduce((a, b) => a + Number(b.amount), 0);
+    return `<tr><td>${c.code}</td><td>${c.name}</td><td>${c.wa}</td><td class="num">${fmt(sold)}</td><td class="num">${fmt(paid)}</td><td class="num"><strong>${fmt(sold - paid)}</strong></td></tr>`;
+  }).join("");
+
+  document.getElementById("stockBody").innerHTML = db.stock.slice().reverse().map(x =>
+    `<tr><td>${x.date}</td><td>${x.delivery}</td><td>${ITEMS[x.item]}</td><td class="num">${x.boxes}</td><td>${x.addedBy}</td><td>${x.note || ""}</td></tr>`
+  ).join("");
+
+  document.getElementById("payBody").innerHTML = db.payments.slice().reverse().map(p =>
+    `<tr><td>${p.date}</td><td>${p.name}</td><td class="num">${fmt(p.amount)}</td><td>${p.method}</td><td>${p.receivedBy}</td>
+     <td><button class="btn btn-wa btn-sm" onclick='generateInvoiceImage({type:"RECEIPT",customerName:"${p.name}",date:"${p.date}",method:"${p.method}",amount:${p.amount},balance:${getCustomerBalance(p.code)},wa:"${p.wa}"})'>Receipt</button></td></tr>`
+  ).join("");
+
+  document.getElementById("ledgerBody").innerHTML = db.sales.slice().reverse().map(s =>
+    `<tr><td>${s.date}</td><td>${s.code}</td><td>${s.name}</td><td>${s.delivery}</td><td>${ITEMS[s.item]}</td>
+     <td class="num">${s.boxes}</td><td class="num">${fmt(s.rate)}</td><td class="num">${fmt(s.total)}</td><td>${s.createdBy}</td>
+     <td><button class="btn btn-wa btn-sm" onclick='generateInvoiceImage({type:"INVOICE",customerName:"${s.name}",date:"${s.date}",itemName:"${ITEMS[s.item]}",boxes:${s.boxes},rate:${s.rate},amount:${s.total},balance:${getCustomerBalance(s.code)},wa:"${s.wa}"})'>Bill</button></td></tr>`
+  ).join("");
+
+  const dels = [...new Set([...db.stock.map(x => x.delivery), ...db.sales.map(x => x.delivery)])];
+  document.getElementById("deliveryBody").innerHTML = dels.map(d => {
+    const sIn = db.stock.filter(x => x.delivery === d).reduce((a, b) => a + Number(b.boxes), 0);
+    const sold = db.sales.filter(x => x.delivery === d).reduce((a, b) => a + Number(b.boxes), 0);
+    const amt = db.sales.filter(x => x.delivery === d).reduce((a, b) => a + Number(b.total), 0);
+    return `<tr><td><strong>${d}</strong></td><td class="num">${sIn}</td><td class="num">${sold}</td><td class="num">${fmt(amt)}</td><td class="num">${sold ? fmt(amt / sold) : "0.000"}</td><td class="num">${sIn - sold}</td></tr>`;
+  }).join("");
+}
