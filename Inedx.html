@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Faisalabad Trading — Multi-Item Bill</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+  body { margin: 0; background: #F1F5F9; color: #0F172A; padding: 14px; }
+  .card {
+    background: #FFFFFF; max-width: 540px; margin: 0 auto 14px; border-radius: 14px;
+    padding: 18px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  }
+  .header {
+    text-align: center; border-bottom: 2px solid #E2E8F0;
+    padding-bottom: 10px; margin-bottom: 14px;
+  }
+  .header h1 { margin: 0; font-size: 20px; color: #1B365D; }
+  .header p { margin: 4px 0 0; font-size: 13px; color: #64748B; }
+  .field { margin-bottom: 10px; }
+  label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px; }
+  input, select {
+    width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 8px;
+    font-size: 15px; background: #fff;
+  }
+  input[readonly] { background: #F8FAFC; color: #1B365D; font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row .field { flex: 1; min-width: 120px; }
+  .item-adder {
+    background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px;
+    padding: 12px; margin: 12px 0;
+  }
+  .cart-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .cart-table th, .cart-table td { padding: 7px 5px; border-bottom: 1px solid #E2E8F0; text-align: left; }
+  .cart-table th { background: #1B365D; color: #fff; }
+  .total-box {
+    background: #F0FDF4; border: 1px solid #86EFAC; border-radius: 10px;
+    padding: 12px; text-align: center; margin: 12px 0;
+  }
+  .total-box span { display: block; font-size: 12px; color: #166534; font-weight: 700; }
+  .total-box strong { display: block; font-size: 24px; color: #14532D; margin-top: 2px; }
+  .btn {
+    width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 15px;
+    font-weight: 700; cursor: pointer; margin-top: 6px;
+  }
+  .btn-sm { width: auto; padding: 6px 10px; font-size: 12px; margin-top: 0; }
+  .btn-wa { background: #128C7E; color: #fff; }
+  .btn-navy { background: #1B365D; color: #fff; }
+  .btn-teal { background: #0F766E; color: #fff; }
+  .btn-danger { background: #B91C1C; color: #fff; }
+  .btn-light { background: #E2E8F0; color: #0F172A; }
+  .summary-grid { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .sum-box {
+    flex: 1; min-width: 140px; background: #F8FAFC; border: 1px solid #CBD5E1;
+    border-radius: 10px; padding: 10px; text-align: center;
+  }
+  .sum-box small { display: block; font-size: 12px; color: #64748B; font-weight: 700; }
+  .sum-box strong { display: block; font-size: 17px; color: #1B365D; margin-top: 2px; }
+  .sum-box span { display: block; font-size: 12px; color: #0F766E; font-weight: 700; }
+  .hint { font-size: 11px; color: #64748B; margin-top: 3px; }
+  #modal {
+    display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75);
+    align-items: center; justify-content: center; padding: 12px; z-index: 50;
+  }
+  #modal.open { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 12px; max-width: 460px; width: 100%;
+    padding: 14px; text-align: center; max-height: 92vh; overflow-y: auto;
+  }
+  canvas { width: 100%; height: auto; border: 1px solid #CBD5E1; border-radius: 8px; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="header">
+    <h1>Faisalabad Trading</h1>
+    <p>Multi-Item Sale Bill (No Login / No Pending Balance)</p>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>Customer Name *</label>
+      <input type="text" id="custName" placeholder="e.g. Jasim" />
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <input type="date" id="billDate" onchange="syncFilterDate()" />
+    </div>
+  </div>
+
+  <div class="field">
+    <label>WhatsApp Number (Optional)</label>
+    <input type="tel" id="custWa" placeholder="e.g. 97333xxxxxx" />
+  </div>
+
+  <div class="item-adder">
+    <div class="row">
+      <div class="field" style="max-width:110px;">
+        <label>Item No. *</label>
+        <input type="number" id="itemCode" list="itemCodeList" placeholder="1-103" oninput="lookupItem()" />
+        <datalist id="itemCodeList"></datalist>
+      </div>
+      <div class="field">
+        <label>Item Description (Auto)</label>
+        <input type="text" id="itemDesc" readonly placeholder="Type Item No." />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Boxes *</label>
+        <input type="number" id="itemBoxes" min="1" placeholder="e.g. 5" />
+      </div>
+      <div class="field">
+        <label>Rate / Box (BHD) *</label>
+        <input type="number" id="itemRate" step="0.001" placeholder="0.000" />
+      </div>
+      <div class="field" style="max-width:90px;">
+        <label>VAT %</label>
+        <input type="number" id="itemVat" step="0.1" value="0" />
+      </div>
+    </div>
+
+    <button class="btn btn-teal" type="button" onclick="addLineItem()">+ Add Item to Bill</button>
+    <div class="hint">103 items loaded from item list.pdf (HS-code excluded). Rate & VAT can be changed anytime.</div>
+  </div>
+
+  <table class="cart-table">
+    <thead>
+      <tr><th>No.</th><th>Item</th><th>Qty</th><th>Rate</th><th>Total</th><th></th></tr>
+    </thead>
+    <tbody id="cartBody">
+      <tr><td colspan="6" style="text-align:center;color:#64748B;">No items added yet</td></tr>
+    </tbody>
+  </table>
+
+  <div class="total-box">
+    <span>Bill Grand Total (incl. VAT)</span>
+    <strong id="grandTotalText">0.000 BHD</strong>
+  </div>
+
+  <button class="btn btn-wa" type="button" onclick="makeBill()">Create Bill Image</button>
+  <button class="btn btn-light" type="button" onclick="resetForm()">New Bill (Clear)</button>
+</div>
+
+<div class="card">
+  <div class="field">
+    <label>Date-wise Sale Summary (102: 2kg & 103: 2.5kg separate)</label>
+    <input type="date" id="filterDate" onchange="renderSummary()" />
+  </div>
+
+  <div class="summary-grid">
+    <div class="sum-box">
+      <small>Ginger 2kg (#102)</small>
+      <strong id="sum2Boxes">0 Box</strong>
+      <span id="sum2Amt">0.000 BHD</span>
+    </div>
+    <div class="sum-box">
+      <small>Ginger 2.5kg (#103)</small>
+      <strong id="sum25Boxes">0 Box</strong>
+      <span id="sum25Amt">0.000 BHD</span>
+    </div>
+    <div class="sum-box">
+      <small>Other Items Total</small>
+      <strong id="sumOtherBoxes">0 Box</strong>
+      <span id="sumOtherAmt">0.000 BHD</span>
+    </div>
+  </div>
+
+  <table class="cart-table">
+    <thead>
+      <tr><th>Customer</th><th>Items</th><th>Grand Total</th></tr>
+    </thead>
+    <tbody id="dayBillsBody"></tbody>
+  </table>
+</div>
+
+<div id="modal">
+  <div class="modal-box">
+    <canvas id="billCanvas" width="700" height="860"></canvas>
+    <button class="btn btn-wa" onclick="shareWhatsApp()">Share to WhatsApp</button>
+    <button class="btn btn-navy" onclick="downloadPNG()">Download PNG</button>
+    <button class="btn btn-light" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<script>
+const ITEMS_MASTER = [{"code": "1", "name": "POTATO 3KG", "vat": 0}, {"code": "2", "name": "Potato Red PK", "vat": 0}, {"code": "3", "name": "MATTI POTATO 6kg", "vat": 0}, {"code": "4", "name": "Onion 10kg", "vat": 0}, {"code": "5", "name": "Onion 15kg", "vat": 0}, {"code": "6", "name": "Onion PK 20kg", "vat": 0}, {"code": "7", "name": "Onion 4kg", "vat": 0}, {"code": "8", "name": "White Onion 17 kg", "vat": 0}, {"code": "9", "name": "Onion 18KG", "vat": 0}, {"code": "10", "name": "Freash Beans", "vat": 0}, {"code": "11", "name": "Sugar Cane", "vat": 10}, {"code": "12", "name": "Carrot", "vat": 0}, {"code": "13", "name": "Long Loki", "vat": 0}, {"code": "14", "name": "Round Loki", "vat": 0}, {"code": "15", "name": "Mandarin 42", "vat": 0}, {"code": "16", "name": "Mandarin 48", "vat": 0}, {"code": "17", "name": "Orange 32", "vat": 0}, {"code": "18", "name": "Orange 42", "vat": 0}, {"code": "19", "name": "Mandarin 54", "vat": 0}, {"code": "20", "name": "Mandarin 60", "vat": 0}, {"code": "21", "name": "Mandarin 66", "vat": 0}, {"code": "22", "name": "Potato Lb 4kg", "vat": 0}, {"code": "23", "name": "Mandarin 72", "vat": 0}, {"code": "24", "name": "Mandarin 80", "vat": 0}, {"code": "25", "name": "Gauva", "vat": 0}, {"code": "26", "name": "Apricot", "vat": 0}, {"code": "27", "name": "Mango Pelot", "vat": 0}, {"code": "28", "name": "Taroo root", "vat": 5}, {"code": "29", "name": "Potato 20kg Ctn", "vat": 0}, {"code": "30", "name": "Potato 15kg pak", "vat": 0}, {"code": "31", "name": "Potato", "vat": 0}, {"code": "32", "name": "Onion Net bag 30KG", "vat": 5}, {"code": "33", "name": "Potato LB 13kg", "vat": 0}, {"code": "34", "name": "Onion 13kg", "vat": 0}, {"code": "35", "name": "Onion 16 kg", "vat": 0}, {"code": "36", "name": "Bitter Guard", "vat": 0}, {"code": "37", "name": "green chilli", "vat": 0}, {"code": "38", "name": "Mango FJ 6kg", "vat": 0}, {"code": "39", "name": "Potato Pk", "vat": 0}, {"code": "40", "name": "Mango Jori", "vat": 0}, {"code": "41", "name": "Mango Snd 4kg", "vat": 0}, {"code": "42", "name": "Mango CHN 6kg", "vat": 0}, {"code": "43", "name": "Mango SND 6kg", "vat": 0}, {"code": "44", "name": "Mango RED 6Kg", "vat": 0}, {"code": "45", "name": "Black Jaman", "vat": 5}, {"code": "46", "name": "WaterMelon", "vat": 0}, {"code": "47", "name": "Garlic 2.5 KG", "vat": 0}, {"code": "48", "name": "Garlic 2 KG", "vat": 0}, {"code": "49", "name": "Coconut", "vat": 5}, {"code": "50", "name": "Pumpkin", "vat": 0}, {"code": "51", "name": "Mango A-retol", "vat": 0}, {"code": "52", "name": "Potato Red 10KG", "vat": 0}, {"code": "53", "name": "Onion 25kg", "vat": 0}, {"code": "54", "name": "Potato 32KG", "vat": 0}, {"code": "55", "name": "Potato pk 20kg", "vat": 0}, {"code": "56", "name": "Potato Yellow Bag 12kg", "vat": 0}, {"code": "57", "name": "Mandarin 32", "vat": 0}, {"code": "58", "name": "Potato Egypt 20Kg", "vat": 0}, {"code": "59", "name": "ORANGE-NAVAL", "vat": 0}, {"code": "60", "name": "Onion 20KG Ind", "vat": 0}, {"code": "61", "name": "Orange 36", "vat": 0}, {"code": "62", "name": "Onion 50KG", "vat": 0}, {"code": "63", "name": "Potato 05kg LEB", "vat": 0}, {"code": "64", "name": "ONION 13KG", "vat": 0}, {"code": "65", "name": "MANGO BDMI 7KG", "vat": 0}, {"code": "66", "name": "MANGO 3KG", "vat": 0}, {"code": "67", "name": "POTATO SAUDI 2KG", "vat": 0}, {"code": "68", "name": "Onion 18KG India", "vat": 0}, {"code": "69", "name": "ONION 20KG BAG", "vat": 0}, {"code": "70", "name": "ONION 40KG", "vat": 0}, {"code": "71", "name": "MATTI POTATO 10kg", "vat": 0}, {"code": "72", "name": "Pk Baby Potato", "vat": 0}, {"code": "73", "name": "RED ONION 30KG", "vat": 0}, {"code": "74", "name": "ONION 17KG", "vat": 0}, {"code": "75", "name": "POTATO 27KG BAG", "vat": 0}, {"code": "76", "name": "ORANGE PK SEHLA 10KG", "vat": 0}, {"code": "77", "name": "MANGO PAKISTANI", "vat": 0}, {"code": "78", "name": "PAKISTANI ONION JB 18KG", "vat": 0}, {"code": "79", "name": "LEMON AFRICA 113PC", "vat": 0}, {"code": "80", "name": "LEMON AFRICA 100PC", "vat": 0}, {"code": "81", "name": "LEMON AFRICA 138PC", "vat": 0}, {"code": "82", "name": "LEMON AFRICA 162PC", "vat": 0}, {"code": "83", "name": "GRAPE FRUIT SA", "vat": 10}, {"code": "84", "name": "Mango KSRI 6KG", "vat": 0}, {"code": "85", "name": "Mango Kesari 8kg", "vat": 0}, {"code": "86", "name": "Valencia Orange", "vat": 0}, {"code": "87", "name": "POMEGRANATE 7KG", "vat": 0}, {"code": "88", "name": "Pak Onion 21kg ctn", "vat": 0}, {"code": "89", "name": "Onion 20kg ctn", "vat": 0}, {"code": "90", "name": "Misri Red Onion 18kg", "vat": 0}, {"code": "91", "name": "LEMON CHINA 138pc", "vat": 0}, {"code": "92", "name": "White Onion 10kg", "vat": 0}, {"code": "93", "name": "China Onion 8kg", "vat": 0}, {"code": "94", "name": "Red Onion 15kg", "vat": 0}, {"code": "95", "name": "Egypt Onion 22kg", "vat": 0}, {"code": "96", "name": "China Onion 20lg", "vat": 0}, {"code": "97", "name": "Mandarin Shell 10kg", "vat": 0}, {"code": "98", "name": "SOUDI POTATO 7kg", "vat": 0}, {"code": "99", "name": "SOUDI POTATO 2kg", "vat": 0}, {"code": "100", "name": "Peas", "vat": 0}, {"code": "101", "name": "Pakistani Potato", "vat": 0}, {"code": "102", "name": "Ginger 2kg", "vat": 10}, {"code": "103", "name": "Ginger 2.5kg", "vat": 10}];
+const STORAGE_KEY = "ft_multi_bills_v1";
+const RATES_KEY = "ft_custom_rates_v1";
+
+let bills = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let customRates = JSON.parse(localStorage.getItem(RATES_KEY) || "{}");
+let cart = [];
+let lastFileName = "bill.png";
+let lastWa = "";
+
+function todayStr() { return new Date().toISOString().split("T")[0]; }
+function fmt(n) { return (Number(n) || 0).toFixed(3); }
+
+const today = todayStr();
+document.getElementById("billDate").value = today;
+document.getElementById("filterDate").value = today;
+
+const dl = document.getElementById("itemCodeList");
+ITEMS_MASTER.forEach(it => {
+  const opt = document.createElement("option");
+  opt.value = it.code;
+  opt.label = it.name;
+  dl.appendChild(opt);
+});
+
+function syncFilterDate() {
+  document.getElementById("filterDate").value = document.getElementById("billDate").value || todayStr();
+  renderSummary();
+}
+
+function lookupItem() {
+  const code = document.getElementById("itemCode").value.trim();
+  const found = ITEMS_MASTER.find(it => it.code === code);
+  if (found) {
+    document.getElementById("itemDesc").value = found.name;
+    document.getElementById("itemVat").value = found.vat;
+    if (customRates[code] !== undefined) {
+      document.getElementById("itemRate").value = customRates[code];
+    }
+  } else {
+    document.getElementById("itemDesc").value = "";
+    document.getElementById("itemVat").value = 0;
+  }
+}
+
+function addLineItem() {
+  const code = document.getElementById("itemCode").value.trim();
+  const found = ITEMS_MASTER.find(it => it.code === code);
+  const name = found ? found.name : document.getElementById("itemDesc").value.trim();
+  const boxes = Number(document.getElementById("itemBoxes").value);
+  const rate = Number(document.getElementById("itemRate").value);
+  const vat = Number(document.getElementById("itemVat").value) || 0;
+
+  if (!code || !name) return alert("Valid Item No. (1 to 103) enter karein.");
+  if (!boxes || boxes <= 0) return alert("Boxes enter karein.");
+  if (isNaN(rate) || rate < 0) return alert("Rate enter karein.");
+
+  const subtotal = boxes * rate;
+  const lineTotal = subtotal + (subtotal * vat / 100);
+
+  customRates[code] = rate;
+  localStorage.setItem(RATES_KEY, JSON.stringify(customRates));
+
+  cart.push({ code, name, boxes, rate, vat, subtotal, lineTotal });
+  renderCart();
+
+  document.getElementById("itemCode").value = "";
+  document.getElementById("itemDesc").value = "";
+  document.getElementById("itemBoxes").value = "";
+  document.getElementById("itemRate").value = "";
+  document.getElementById("itemVat").value = "0";
+  document.getElementById("itemCode").focus();
+}
+
+function removeLineItem(idx) {
+  cart.splice(idx, 1);
+  renderCart();
+}
+
+function renderCart() {
+  const body = document.getElementById("cartBody");
+  if (!cart.length) {
+    body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748B;">No items added yet</td></tr>';
+    document.getElementById("grandTotalText").textContent = "0.000 BHD";
+    return;
+  }
+  body.innerHTML = cart.map((c, i) => `
+    <tr>
+      <td>${c.code}</td>
+      <td>${c.name}${c.vat ? ` (${c.vat}%)` : ""}</td>
+      <td>${c.boxes}</td>
+      <td>${fmt(c.rate)}</td>
+      <td>${fmt(c.lineTotal)}</td>
+      <td><button class="btn btn-danger btn-sm" onclick="removeLineItem(${i})">X</button></td>
+    </tr>
+  `).join("");
+  const grand = cart.reduce((a, b) => a + b.lineTotal, 0);
+  document.getElementById("grandTotalText").textContent = fmt(grand) + " BHD";
+}
+
+function resetForm() {
+  cart = [];
+  renderCart();
+  document.getElementById("custName").value = "";
+  document.getElementById("custWa").value = "";
+  document.getElementById("itemCode").value = "";
+  document.getElementById("itemDesc").value = "";
+  document.getElementById("itemBoxes").value = "";
+  document.getElementById("itemRate").value = "";
+  document.getElementById("itemVat").value = "0";
+  document.getElementById("billDate").value = todayStr();
+  document.getElementById("custName").focus();
+}
+
+function renderSummary() {
+  const d = document.getElementById("filterDate").value || todayStr();
+  const dayBills = bills.filter(x => x.date === d);
+
+  let b2 = 0, a2 = 0, b25 = 0, a25 = 0, bOther = 0, aOther = 0;
+  dayBills.forEach(bill => {
+    (bill.items || []).forEach(it => {
+      if (it.code === "102") {
+        b2 += Number(it.boxes) || 0;
+        a2 += Number(it.lineTotal) || 0;
+      } else if (it.code === "103") {
+        b25 += Number(it.boxes) || 0;
+        a25 += Number(it.lineTotal) || 0;
+      } else {
+        bOther += Number(it.boxes) || 0;
+        aOther += Number(it.lineTotal) || 0;
+      }
+    });
+  });
+
+  document.getElementById("sum2Boxes").textContent = `${b2} Box`;
+  document.getElementById("sum2Amt").textContent = `${fmt(a2)} BHD`;
+  document.getElementById("sum25Boxes").textContent = `${b25} Box`;
+  document.getElementById("sum25Amt").textContent = `${fmt(a25)} BHD`;
+  document.getElementById("sumOtherBoxes").textContent = `${bOther} Box`;
+  document.getElementById("sumOtherAmt").textContent = `${fmt(aOther)} BHD`;
+
+  document.getElementById("dayBillsBody").innerHTML = dayBills.length
+    ? dayBills.slice().reverse().map(b => {
+        const summary = (b.items || []).map(i => `#${i.code} x${i.boxes}`).join(", ");
+        return `<tr><td>${b.name}</td><td>${summary}</td><td>${fmt(b.grandTotal)} BHD</td></tr>`;
+      }).join("")
+    : '<tr><td colspan="3" style="text-align:center;color:#64748B;">No bills on this date</td></tr>';
+}
+
+function makeBill() {
+  const name = document.getElementById("custName").value.trim();
+  const wa = document.getElementById("custWa").value.trim();
+  const date = document.getElementById("billDate").value || todayStr();
+
+  if (!name) return alert("Customer Name enter karein.");
+  if (!cart.length) return alert("Kam az kam 1 item bill mein add karein.");
+
+  const grandTotal = cart.reduce((a, b) => a + b.lineTotal, 0);
+  const billRecord = { date, name, wa, items: cart.slice(), grandTotal };
+  bills.push(billRecord);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(bills));
+
+  document.getElementById("filterDate").value = date;
+  renderSummary();
+
+  lastWa = wa;
+  lastFileName = `Bill_${name.replace(/\s+/g, "_")}_${date}.png`;
+
+  const height = Math.max(620, 340 + cart.length * 46 + 140);
+  const canvas = document.getElementById("billCanvas");
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, 700, height);
+
+  ctx.fillStyle = "#1B365D";
+  ctx.fillRect(0, 0, 700, 125);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 34px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("FAISALABAD TRADING", 350, 56);
+  ctx.font = "20px Segoe UI, sans-serif";
+  ctx.fillStyle = "#E2E8F0";
+  ctx.fillText("SALE BILL", 350, 94);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#0F172A";
+  ctx.font = "bold 22px Segoe UI, sans-serif";
+  ctx.fillText(`Customer: ${name}`, 50, 172);
+  ctx.textAlign = "right";
+  ctx.font = "20px Segoe UI, sans-serif";
+  ctx.fillText(`Date: ${date}`, 650, 172);
+
+  let y = 220;
+  ctx.fillStyle = "#1B365D";
+  ctx.fillRect(50, y - 28, 600, 40);
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = "bold 18px Segoe UI, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("No.", 62, y - 2);
+  ctx.fillText("Item", 125, y - 2);
+  ctx.textAlign = "right";
+  ctx.fillText("Qty", 450, y - 2);
+  ctx.fillText("Rate", 535, y - 2);
+  ctx.fillText("Total", 640, y - 2);
+
+  y += 32;
+  cart.forEach(it => {
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "18px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(it.code, 62, y);
+    ctx.fillText(it.name.slice(0, 24), 125, y);
+    ctx.textAlign = "right";
+    ctx.fillText(String(it.boxes), 450, y);
+    ctx.fillText(fmt(it.rate), 535, y);
+    ctx.fillText(fmt(it.lineTotal), 640, y);
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.beginPath(); ctx.moveTo(50, y + 14); ctx.lineTo(650, y + 14); ctx.stroke();
+    y += 44;
+  });
+
+  y += 16;
+  ctx.fillStyle = "#F0FDF4";
+  ctx.fillRect(50, y - 34, 600, 72);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#166534";
+  ctx.font = "bold 24px Segoe UI, sans-serif";
+  ctx.fillText("Grand Total", 70, y + 10);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#14532D";
+  ctx.fillText(`${fmt(grandTotal)} BHD`, 630, y + 10);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#64748B";
+  ctx.font = "18px Segoe UI, sans-serif";
+  ctx.fillText("Thank you for your business!", 350, height - 35);
+
+  document.getElementById("modal").classList.add("open");
+}
+
+function downloadPNG() {
+  const link = document.createElement("a");
+  link.download = lastFileName;
+  link.href = document.getElementById("billCanvas").toDataURL("image/png");
+  link.click();
+}
+
+function shareWhatsApp() {
+  const canvas = document.getElementById("billCanvas");
+  canvas.toBlob(async (blob) => {
+    const file = new File([blob], lastFileName, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: "Faisalabad Trading Bill" });
+        return;
+      } catch (e) {}
+    }
+    downloadPNG();
+    if (lastWa) window.open(`https://wa.me/${lastWa}`, "_blank");
+  }, "image/png");
+}
+
+function closeModal() {
+  document.getElementById("modal").classList.remove("open");
+}
+
+renderSummary();
+</script>
+</body>
+</html>
